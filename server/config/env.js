@@ -11,8 +11,13 @@ dotenv.config();
 export const PORT = process.env.PORT || 5001;
 export const NODE_ENV = process.env.NODE_ENV || 'development';
 export const MONGODB_URI = process.env.MONGODB_URI;
-export const JWT_SECRET = process.env.JWT_SECRET || 'subtracker_jwt_secret_key_change_in_production';
-export const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '7d';
+// Fail fast: without a secret, anyone could forge login tokens, so never fall back to a default
+if (!process.env.JWT_SECRET) {
+    throw new Error('JWT_SECRET environment variable is not defined.');
+}
+export const JWT_SECRET = process.env.JWT_SECRET;
+// Accept both names (.env.example uses JWT_EXPIRE)
+export const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || process.env.JWT_EXPIRE || '7d';
 
 export const MAIL_USER = process.env.MAIL_USER || process.env.EMAIL_USER;
 export const MAIL_PASSWORD = process.env.MAIL_PASSWORD || process.env.EMAIL_PASS;

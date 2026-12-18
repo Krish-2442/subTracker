@@ -5,7 +5,8 @@ export const register = async (req, res, next) => {
     try {
         const { name, email, password } = req.body;
 
-        if (!name || !email || !password) {
+        // Check type too, so a non-string value can't crash .trim() / .toLowerCase()
+        if (typeof name !== 'string' || typeof email !== 'string' || typeof password !== 'string' || !name.trim() || !email.trim() || !password) {
             return res.status(400).json({ message: 'Please provide name, email, and password' });
         }
 
@@ -43,7 +44,7 @@ export const login = async (req, res, next) => {
     try {
         const { email, password } = req.body;
 
-        if (!email || !password) {
+        if (typeof email !== 'string' || typeof password !== 'string' || !email.trim() || !password) {
             return res.status(400).json({ message: 'Please provide email and password' });
         }
 
