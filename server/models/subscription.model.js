@@ -1,6 +1,18 @@
 import mongoose from 'mongoose';
 import { calculateNextBillingDate, normalizeDate } from '../utils/date-utils.js';
 
+// Allowed values - exported so the controller validates against the same lists
+export const BILLING_CYCLES = ['monthly', 'yearly', 'weekly'];
+export const CATEGORIES = [
+    'Entertainment',
+    'Productivity',
+    'Cloud Services',
+    'Utilities',
+    'Health & Fitness',
+    'Other',
+];
+export const STATUSES = ['Active', 'Paused', 'Cancelled'];
+
 const subscriptionSchema = new mongoose.Schema(
     {
         userId: {
@@ -12,6 +24,8 @@ const subscriptionSchema = new mongoose.Schema(
             type: String,
             required: [true, 'Subscription name is required'],
             trim: true,
+            minlength: [2, 'Name must be at least 2 characters'],
+            maxlength: [50, 'Name must be 50 characters or less'],
         },
         cost: {
             type: Number,
@@ -20,19 +34,12 @@ const subscriptionSchema = new mongoose.Schema(
         },
         billingCycle: {
             type: String,
-            enum: ['monthly', 'yearly', 'weekly'],
+            enum: BILLING_CYCLES,
             required: [true, 'Billing cycle is required'],
         },
         category: {
             type: String,
-            enum: [
-                'Entertainment',
-                'Productivity',
-                'Cloud Services',
-                'Utilities',
-                'Health & Fitness',
-                'Other',
-            ],
+            enum: CATEGORIES,
             required: [true, 'Category is required'],
         },
         startDate: {
@@ -52,7 +59,7 @@ const subscriptionSchema = new mongoose.Schema(
         },
         status: {
             type: String,
-            enum: ['Active', 'Paused', 'Cancelled'],
+            enum: STATUSES,
             default: 'Active',
             set: (v) => {
                 if (typeof v !== 'string') return v;
@@ -104,7 +111,7 @@ subscriptionSchema.pre('save', function () {
         this.lastNotifiedBillingDate = null;
         this.lastNotifiedAt = null;
     } else if (!this.nextBillingDate) {
-        this.nextBillingDate = calculateNextBillingDate(this.startDate, this.billingCycle, this.autoPay);
+        this.nextBillingDate = calculateNextBillingDate(this.startDate, this.billingCycle);
         this.lastReminderSentForDate = null;
         this.lastReminderDaysLeft = null;
         this.lastNotifiedBillingDate = null;

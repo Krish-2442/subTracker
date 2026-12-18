@@ -1,96 +1,84 @@
+// All billing dates are stored as a calendar date at UTC midnight (e.g. 2026-01-31T00:00:00.000Z).
+// This keeps the date the same no matter which timezone the server runs in (Render runs in UTC).
 export const TIMEZONE_IST = 'Asia/Kolkata';
 
-// Normalize date to start of day (midnight: 00:00:00.000)
-export const normalizeDate = (dateInput = new Date()) => {
-    if (!dateInput) dateInput = new Date();
+// Earliest and latest year we accept for a start date
+export const MIN_YEAR = 2000;
+export const MAX_YEAR = 2100;
+
+// Convert any date input to a calendar date at UTC midnight.
+// Returns null if the input is missing or not a valid date.
+export const normalizeDate = (dateInput) => {
+    if (!dateInput) return null;
     const d = new Date(dateInput);
-    if (isNaN(d.getTime())) return new Date();
-    d.setHours(0, 0, 0, 0);
-    return d;
+    if (isNaN(d.getTime())) return null;
+    return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
 };
 
-// Returns today at midnight
+// Returns today's calendar date in India (IST), stored at UTC midnight.
+// 'en-CA' formats the date as "YYYY-MM-DD", the same approach the client uses.
 export const getTodayIST = () => {
-    return normalizeDate(new Date());
-};
-
-// Format Date as "YYYY-MM-DD"
-export const toISTDateString = (dateInput = new Date()) => {
-    const d = new Date(dateInput);
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-};
-
-// Format Date for user-facing display (e.g., "Oct 18, 2026")
-export const formatDateIST = (dateInput) => {
-    if (!dateInput) return '—';
-    const d = new Date(dateInput);
-    if (isNaN(d.getTime())) return '—';
-    return d.toLocaleDateString('en-US', {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
-    });
+    const todayString = new Date().toLocaleDateString('en-CA', { timeZone: TIMEZONE_IST });
+    return new Date(todayString);
 };
 
 // Calculate difference in calendar days between two dates
-export const differenceInCalendarDays = (targetDate, baseDate = new Date()) => {
+export const differenceInCalendarDays = (targetDate, baseDate = getTodayIST()) => {
     const target = normalizeDate(targetDate);
     const base = normalizeDate(baseDate);
     const diffMs = target.getTime() - base.getTime();
     return Math.round(diffMs / (1000 * 60 * 60 * 24));
 };
 
-// Add billing cycles (weekly, monthly, yearly) using standard Date methods
+// Add billing cycles (weekly, monthly, yearly) to a date.
+// For monthly/yearly, the day is clamped to the last day of the target month,
+// so Jan 31 + 1 month = Feb 28 (or Feb 29 in a leap year), never Mar 3.
 export const addCyclesToDate = (baseDate, billingCycle = 'monthly', cycleCount = 1) => {
     const d = new Date(baseDate);
-    const cycle = (billingCycle || 'monthly').toLowerCase();
+    const year = d.getUTCFullYear();
+    const month = d.getUTCMonth();
+    const day = d.getUTCDate();
 
-    if (cycle === 'weekly') {
-        d.setDate(d.getDate() + cycleCount * 7);
-    } else if (cycle === 'yearly') {
-        d.setFullYear(d.getFullYear() + cycleCount);
-    } else {
-        // Default to monthly
-        d.setMonth(d.getMonth() + cycleCount);
+    if (billingCycle === 'weekly') {
+        return new Date(Date.UTC(year, month, day + cycleCount * 7));
     }
 
-    d.setHours(0, 0, 0, 0);
-    return d;
+    let targetYear = year;
+    let targetMonth = month;
+
+    if (billingCycle === 'yearly') {
+        targetYear = year + cycleCount;
+    } else {
+        // Default to monthly (Date.UTC handles month 12+ by rolling into the next year)
+        targetMonth = month + cycleCount;
+    }
+
+    // Day 0 of the next month = the last day of the target month
+    const lastDayOfTargetMonth = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
+    const safeDay = Math.min(day, lastDayOfTargetMonth);
+
+    return new Date(Date.UTC(targetYear, targetMonth, safeDay));
 };
 
-// Calculate next billing date from startDate based on cycle and autoPay status
-export const calculateNextBillingDate = (startDate, billingCycle = 'monthly', autoPay = true) => {
+// Calculate the next billing date that is today or later.
+// - Future start date: the first bill is on the start date itself.
+// - Past start date: count whole cycles from the ORIGINAL start date (start + 1, start + 2, ...)
+//   until we reach today or later. Counting from the start date (not the previous bill)
+//   means a Jan 31 plan goes Feb 28 -> Mar 31 -> Apr 30 with no permanent drift.
+export const calculateNextBillingDate = (startDate, billingCycle = 'monthly') => {
     const today = getTodayIST();
-    const start = normalizeDate(startDate);
+    const start = normalizeDate(startDate) || today;
 
-    // If start date is in the future, the first billing is that date
     if (start > today) {
         return start;
     }
 
-    // Otherwise, start + 1 cycle
-    let candidate = addCyclesToDate(start, billingCycle, 1);
+    let cycleCount = 1;
+    let candidate = addCyclesToDate(start, billingCycle, cycleCount);
 
-    // If past today and autoPay is on, keep advancing until future
-    if (autoPay) {
-        while (candidate < today) {
-            candidate = addCyclesToDate(candidate, billingCycle, 1);
-        }
-    }
-
-    return candidate;
-};
-
-// Advance billing date to next cycle in the future
-export const advanceBillingDate = (currentBillingDate, billingCycle = 'monthly') => {
-    const today = getTodayIST();
-    let candidate = addCyclesToDate(currentBillingDate, billingCycle, 1);
-
-    while (candidate <= today) {
-        candidate = addCyclesToDate(candidate, billingCycle, 1);
+    while (candidate < today) {
+        cycleCount++;
+        candidate = addCyclesToDate(start, billingCycle, cycleCount);
     }
 
     return candidate;
