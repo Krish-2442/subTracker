@@ -28,10 +28,18 @@ export const getTransporter = () => {
 
     const isGmail = !MAIL_HOST && user.endsWith('@gmail.com');
 
+    // Short timeouts so a blocked SMTP port (e.g. Render free tier) fails in seconds instead of minutes
+    const timeouts = {
+        connectionTimeout: 10000, // 10s to open the connection
+        greetingTimeout: 10000, // 10s to receive the server greeting
+        socketTimeout: 20000, // 20s of inactivity before giving up
+    };
+
     if (isGmail) {
         transporter = nodemailer.createTransport({
             service: 'gmail',
             auth: { user, pass },
+            ...timeouts,
         });
     } else {
         transporter = nodemailer.createTransport({
@@ -39,20 +47,11 @@ export const getTransporter = () => {
             port: MAIL_PORT,
             secure: MAIL_SECURE,
             auth: { user, pass },
+            ...timeouts,
         });
     }
 
     return transporter;
-};
-
-export const verifyTransporter = async () => {
-    const service = getTransporter();
-
-    if (!service) {
-        throw new Error('Email credentials not configured. Please set EMAIL_USER and EMAIL_PASS in your .env file.');
-    }
-
-    return service.verify();
 };
 
 export default getTransporter;

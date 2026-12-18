@@ -2,60 +2,91 @@ import cron from 'node-cron'; // cron-job scheduling library for Node.js
 import Subscription from '../models/subscription.model.js';
 import '../models/user.model.js';
 import { sendBillingReminderEmail } from '../utils/send-email.js';
+import { getTransporter } from '../config/nodemailer.js';
 import { syncSubscriptionLifecycles } from '../utils/lifecycle.js';
+import { getTodayIST, differenceInCalendarDays } from '../utils/date-utils.js';
 import { BILLING_REMINDER_CRON, REMINDER_TIME_ZONE } from '../config/env.js';
 
-// Calculate days left between target date and today
-const calculateDaysLeft = (targetDate) => {
-    const target = new Date(targetDate);
-    const today = new Date();
-    target.setHours(0, 0, 0, 0);
-    today.setHours(0, 0, 0, 0);
-    const diffTime = target.getTime() - today.getTime();
-    return Math.round(diffTime / (1000 * 60 * 60 * 24));
+// Which reminder "tier" a subscription is in, based on days left until billing:
+// 3-5 days left -> the 5-day reminder, 0-2 days left -> the 2-day reminder, otherwise none.
+// Using a range (not an exact day) means a reminder is still sent if the server
+// was asleep on the exact day (e.g. Render free tier) and wakes up a day later.
+export const getReminderTier = (daysLeft) => {
+    if (daysLeft >= 0 && daysLeft <= 2) return 2;
+    if (daysLeft >= 3 && daysLeft <= 5) return 5;
+    return null;
 };
+
+// True if this tier's reminder was already sent for the current billing date.
+// This is what prevents duplicate emails when the job runs more than once a day.
+export const alreadySentReminder = (sub, tier) => {
+    if (sub.lastReminderDaysLeft !== tier) return false;
+    if (!sub.lastReminderSentForDate || !sub.nextBillingDate) return false;
+    const sentFor = new Date(sub.lastReminderSentForDate).getTime();
+    const billingDate = new Date(sub.nextBillingDate).getTime();
+    return sentFor === billingDate;
+};
+
+// Prevents two runs overlapping (e.g. the startup catch-up and the 9 AM cron at the same time)
+let isJobRunning = false;
 
 // Check active subscriptions and send reminder emails
 export const runBillingReminderJob = async () => {
-    // 1. Sync expired/due subscriptions first
-    await syncSubscriptionLifecycles();
+    if (isJobRunning) {
+        console.log('[Reminder] Job is already running - skipping this run');
+        return;
+    }
+    isJobRunning = true;
 
-    // 2. Fetch all active subscriptions with user details
-    const subscriptions = await Subscription.find({
-        status: { $in: ['Active', 'active'] },
-    }).populate('userId', 'name email');
+    try {
+        // 1. Renew or expire past-due subscriptions first
+        await syncSubscriptionLifecycles();
 
-    // 3. Loop over subscriptions and check due dates
-    for (let i = 0; i < subscriptions.length; i++) {
-        const sub = subscriptions[i];
-        if (!sub.nextBillingDate || !sub.userId?.email) continue;
+        // 2. Without email credentials there is nothing to send
+        if (!getTransporter()) {
+            console.warn('[Reminder] Email is not configured - skipping reminders');
+            return;
+        }
 
-        const daysLeft = calculateDaysLeft(sub.nextBillingDate);
+        // 3. Fetch all active subscriptions with user details
+        const subscriptions = await Subscription.find({ status: 'Active' }).populate('userId', 'name email');
+        const today = getTodayIST();
 
-        // Send email reminder if renewal is in 5 days or 2 days
-        if (daysLeft === 5 || daysLeft === 2) {
-            // Avoid duplicate email if already sent for this milestone
-            if (sub.lastReminderDaysLeft === daysLeft) {
-                continue;
-            }
+        // 4. Loop over subscriptions and send at most one email per tier per billing date
+        for (let i = 0; i < subscriptions.length; i++) {
+            const sub = subscriptions[i];
+            if (!sub.nextBillingDate || !sub.userId?.email) continue;
+
+            const daysLeft = differenceInCalendarDays(sub.nextBillingDate, today);
+            const tier = getReminderTier(daysLeft);
+
+            if (tier === null) continue;
+            if (alreadySentReminder(sub, tier)) continue;
 
             try {
-                await sendBillingReminderEmail({
+                const info = await sendBillingReminderEmail({
                     recipient: sub.userId,
                     to: sub.userId.email,
                     subscription: sub,
                     daysUntilBilling: daysLeft,
                 });
-                sub.lastReminderDaysLeft = daysLeft;
+
+                // Only mark as sent if the email really went out
+                if (!info) continue;
+
+                sub.lastReminderDaysLeft = tier;
                 sub.lastReminderSentForDate = sub.nextBillingDate;
                 sub.lastNotifiedBillingDate = sub.nextBillingDate;
                 sub.lastNotifiedAt = new Date();
                 await sub.save();
                 console.log(`[Reminder] Sent to ${sub.userId.email} for "${sub.name}" (${daysLeft} days left)`);
             } catch (err) {
+                // One failed email should not stop reminders for other subscriptions
                 console.error(`[Reminder Error] Failed for "${sub.name}":`, err.message);
             }
         }
+    } finally {
+        isJobRunning = false;
     }
 };
 
@@ -68,7 +99,12 @@ export const startBillingReminderJob = () => {
         schedule,
         async () => {
             console.log('Running daily billing reminder job...');
-            await runBillingReminderJob();
+            try {
+                await runBillingReminderJob();
+            } catch (error) {
+                // Catch errors so a failed run never crashes the server
+                console.error('[Reminder] Daily job failed:', error.message);
+            }
         },
         { timezone }
     );
