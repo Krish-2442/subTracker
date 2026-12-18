@@ -9,8 +9,7 @@ const UpcomingAlerts = ({ upcoming = [] }) => {
 
     for (let i = 0; i < upcoming.length; i++) {
         const sub = upcoming[i];
-        const status = sub.status ? sub.status.toLowerCase() : 'active';
-        if (status === 'active') {
+        if (sub.status === 'Active') {
             upcomingSoon.push(sub);
             if (sub.autoPay) {
                 autoPayTotal += Number(sub.cost) || 0;
@@ -28,7 +27,7 @@ const UpcomingAlerts = ({ upcoming = [] }) => {
                 </h3>
                 <div className="flex items-center gap-2">
                     <span className="bg-emerald-50 text-emerald-700 text-xs font-semibold px-2.5 py-0.5 rounded border border-emerald-200">
-                        Total Due: ₹{autoPayTotal.toFixed(2)}
+                        Auto-Pay Due: ₹{autoPayTotal.toFixed(2)}
                     </span>
                     <span className="bg-gray-100 text-gray-600 text-xs font-medium px-2 py-0.5 rounded border">
                         {upcomingSoon.length} renewal{upcomingSoon.length > 1 ? 's' : ''}

@@ -14,13 +14,6 @@ const getInitialForm = () => ({
     autoPay: true,
 });
 
-const normalizeStatus = (status) => {
-    if (!status) return 'Active';
-    const s = status.charAt(0).toUpperCase() + status.slice(1).toLowerCase();
-    if (['Active', 'Paused', 'Cancelled'].includes(s)) return s;
-    return 'Active';
-};
-
 const SubscriptionForm = ({ initial, onSubmit, onCancel }) => {
     const [form, setForm] = useState(getInitialForm);
     const [errors, setErrors] = useState({});
@@ -28,15 +21,16 @@ const SubscriptionForm = ({ initial, onSubmit, onCancel }) => {
 
     useEffect(() => {
         if (initial) {
-            const normalizedStatus = normalizeStatus(initial.status);
-            const isPausedOrCancelled = normalizedStatus === 'Paused' || normalizedStatus === 'Cancelled';
+            // The server always sends status as 'Active', 'Paused' or 'Cancelled'
+            const status = initial.status || 'Active';
+            const isPausedOrCancelled = status === 'Paused' || status === 'Cancelled';
             setForm({
                 name: initial.name || '',
                 cost: initial.cost || '',
                 billingCycle: initial.billingCycle || 'monthly',
                 category: initial.category || 'Entertainment',
                 startDate: toDateInputValue(initial.startDate || new Date()),
-                status: normalizedStatus,
+                status: status,
                 autoPay: isPausedOrCancelled ? false : (initial.autoPay !== undefined ? initial.autoPay : true),
             });
         } else {
@@ -108,6 +102,8 @@ const SubscriptionForm = ({ initial, onSubmit, onCancel }) => {
                 name: form.name.trim(),
                 cost: parseFloat(form.cost),
             });
+        } catch {
+            // The parent (App.jsx) already shows the error toast, and the form stays open to fix it
         } finally {
             setIsSubmitting(false);
         }

@@ -19,6 +19,7 @@ import {
     updateSubscription,
     deleteSubscription,
 } from './services/api';
+import { daysUntil } from './utils/formatters';
 
 /* ─── Protected Route Wrapper ─── */
 const ProtectedRoute = ({ children }) => {
@@ -45,6 +46,7 @@ const Dashboard = () => {
 
     const [subscriptions, setSubscriptions] = useState([]); // subs
     const [loading, setLoading] = useState(true);
+    const [slowLoading, setSlowLoading] = useState(false); // true if loading takes longer than 5 seconds
     const [error, setError] = useState(null);
 
     const [modalOpen, setModalOpen] = useState(false);
@@ -79,6 +81,20 @@ const Dashboard = () => {
         fetchSubscriptions();
     }, []);
 
+    // If loading takes more than 5 seconds, the Render free-tier server is probably waking up
+    useEffect(() => {
+        if (!loading) return;
+        const timer = setTimeout(() => {
+            setSlowLoading(true);
+        }, 5000);
+        return () => clearTimeout(timer);
+    }, [loading]);
+
+    const handleRetry = () => {
+        setLoading(true);
+        fetchSubscriptions();
+    };
+
     // Calculate Summary Stats, Upcoming Renewals & Chart Data using simple for loops
     let monthlySpend = 0;
     let annualSpend = 0;
@@ -86,15 +102,11 @@ const Dashboard = () => {
     const categoryTotals = {};
     const upcomingRenewals = [];
 
-    const today = new Date();
-    today.setHours(0, 0, 0, 0); // Set to midnight for accurate date comparisons
-
     for (let i = 0; i < subscriptions.length; i++) {
         const sub = subscriptions[i];
 
-        // Check if subscription is active
-        const status = sub.status ? sub.status.toLowerCase() : 'active';
-        if (status === 'active') {
+        // Only Active subscriptions count towards spend (the server always sends 'Active' with this casing)
+        if (sub.status === 'Active') {
             activeSubs++;
 
             const cost = Number(sub.cost) || 0;
@@ -110,12 +122,7 @@ const Dashboard = () => {
             }
 
             monthlySpend += monthlyCost;
-
-            if (sub.autoPay) {
-                annualSpend += monthlyCost * 12;
-            } else {
-                annualSpend += cost;
-            }
+            annualSpend += monthlyCost * 12; // Annual spend = monthly spend x 12 (same formula as the server)
 
             // Category breakdown for recharts
             const cat = sub.category || 'Other';
@@ -125,14 +132,11 @@ const Dashboard = () => {
                 categoryTotals[cat] = monthlyCost;
             }
 
-            // Upcoming renewals in next 7 days
+            // Upcoming renewals in next 7 days (daysUntil compares calendar dates in IST)
             if (sub.nextBillingDate) {
-                const billDate = new Date(sub.nextBillingDate);
-                billDate.setHours(0, 0, 0, 0);
-                const diffTime = billDate.getTime() - today.getTime();
-                const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
+                const diffDays = daysUntil(sub.nextBillingDate);
 
-                if (diffDays >= 0 && diffDays <= 7) {
+                if (diffDays !== null && diffDays >= 0 && diffDays <= 7) {
                     upcomingRenewals.push({
                         ...sub,
                         days: diffDays,
@@ -174,9 +178,7 @@ const Dashboard = () => {
 
         // Status filter
         if (filters.status) {
-            const subStatus = (sub.status || 'Active').toLowerCase();
-            const targetStatus = filters.status.toLowerCase();
-            if (subStatus !== targetStatus) {
+            if (sub.status !== filters.status) {
                 return false;
             }
         }
@@ -336,12 +338,19 @@ const Dashboard = () => {
                     <div className="bg-red-50 border border-red-200 text-red-700 p-4 rounded-md flex items-center justify-between">
                         <p className="text-sm font-medium">{error}</p>
                         <button
-                            onClick={fetchSubscriptions}
+                            onClick={handleRetry}
                             className="text-xs bg-red-100 hover:bg-red-200 text-red-800 font-semibold px-3 py-1 rounded transition cursor-pointer"
                         >
                             Retry
                         </button>
                     </div>
+                )}
+
+                {/* Cold-start hint: shown only if loading takes more than 5 seconds */}
+                {loading && slowLoading && (
+                    <p className="text-xs text-gray-500 text-center">
+                        Waking up the server — the free tier can take up to a minute.
+                    </p>
                 )}
 
                 {/* 1. Top Section: 3 Spend & Active Cards : StatCards is a component that displays the spending and subscription data*/}
@@ -392,6 +401,7 @@ const Dashboard = () => {
                             onToggleAutoPay={handleToggleAutoPay}
                             onQuickStatus={handleQuickStatus}
                             loading={loading}
+                            error={Boolean(error)}
                             deletingId={deletingId}
                             hasActiveFilters={hasActiveFilters}
                         />

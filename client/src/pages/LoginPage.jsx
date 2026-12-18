@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom'; // link component is used to navigate between different routes in a React application without causing a full page reload. useNavigate is a hook that allows you to programmatically navigate to different routes.
 import { AlertCircle } from 'lucide-react'; // AlertCircle provides collection of icons
 import { useAuth } from '../context/AuthContext';
+import { pingServer } from '../services/api';
 
 const LoginPage = ({ onLogin }) => {
     const auth = useAuth();
@@ -11,6 +12,11 @@ const LoginPage = ({ onLogin }) => {
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
     const navigate = useNavigate();
+
+    // Start waking up the server as soon as the page opens
+    useEffect(() => {
+        pingServer();
+    }, []);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -110,6 +116,12 @@ const LoginPage = ({ onLogin }) => {
                                 'Sign In'
                             )}
                         </button>
+
+                        {loading && (
+                            <p className="text-center text-xs text-gray-400">
+                                First sign-in can take up to a minute while the server wakes up.
+                            </p>
+                        )}
                     </form>
 
                     <div className="mt-6 border-t border-gray-100 pt-4 text-center">

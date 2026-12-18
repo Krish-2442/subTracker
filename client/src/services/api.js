@@ -41,6 +41,13 @@ API.interceptors.response.use(
     }
 );
 
+// Wake up the Render server early (free tier sleeps after inactivity).
+// Called when the Login/Register page opens, so the server is warming up while the user types.
+// baseURL already ends in /api, so this calls GET /api/health. Errors are ignored on purpose.
+export const pingServer = () => {
+    API.get('/health').catch(() => {});
+};
+
 export const registerUser = (data) => API.post('/auth/register', data);
 export const loginUser = (data) => API.post('/auth/login', data);
 

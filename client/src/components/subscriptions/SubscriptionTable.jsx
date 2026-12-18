@@ -8,6 +8,7 @@ const SubscriptionTable = ({
     onToggleAutoPay,
     onQuickStatus,
     loading = false,
+    error = false,
     deletingId = null,
     hasActiveFilters = false,
 }) => {
@@ -15,6 +16,15 @@ const SubscriptionTable = ({
         return (
             <div className="bg-white border rounded-lg p-8 text-center text-sm text-gray-400 shadow-sm">
                 Loading subscriptions...
+            </div>
+        );
+    }
+
+    // Loading failed: don't pretend the list is empty
+    if (error && subscriptions.length === 0) {
+        return (
+            <div className="bg-white border rounded-lg p-8 text-center text-sm text-gray-500 shadow-sm">
+                Couldn&apos;t load subscriptions.
             </div>
         );
     }

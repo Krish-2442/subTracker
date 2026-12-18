@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AlertCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { pingServer } from '../services/api';
 
 const RegisterPage = ({ onRegister }) => {
     const auth = useAuth();
@@ -13,6 +14,11 @@ const RegisterPage = ({ onRegister }) => {
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
     const navigate = useNavigate();
+
+    // Start waking up the server as soon as the page opens
+    useEffect(() => {
+        pingServer();
+    }, []);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -166,6 +172,12 @@ const RegisterPage = ({ onRegister }) => {
                                 'Create Account'
                             )}
                         </button>
+
+                        {loading && (
+                            <p className="text-center text-xs text-gray-400">
+                                This can take up to a minute while the server wakes up.
+                            </p>
+                        )}
                     </form>
 
                     <div className="mt-6 border-t border-gray-100 pt-4 text-center">

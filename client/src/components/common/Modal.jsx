@@ -37,7 +37,7 @@ const Modal = ({ isOpen, onClose, title, children }) => {
                 onClick={onClose}
             />
 
-            <div className="relative w-full max-w-lg rounded-lg border border-gray-300 bg-white p-6 shadow-md">
+            <div className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-lg border border-gray-300 bg-white p-6 shadow-md">
                 <div className="mb-4 flex items-center justify-between border-b pb-3">
                     <h2 id={titleId} className="text-base font-semibold text-gray-900">{title}</h2>
                     <button
