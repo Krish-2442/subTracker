@@ -19,6 +19,11 @@ app.get('/api/health', (req, res) => {
     res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
+// Unknown route: answer with JSON instead of Express's default HTML page
+app.use((req, res) => {
+    res.status(404).json({ message: 'Route not found' });
+});
+
 app.use(errorMiddleware);
 
 export default app;

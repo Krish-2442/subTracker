@@ -12,6 +12,8 @@ export const CATEGORIES = [
     'Other',
 ];
 export const STATUSES = ['Active', 'Paused', 'Cancelled'];
+// Upper limit for one payment (₹10 lakh) - stops typos like 99999999 from breaking the totals
+export const MAX_COST = 1000000;
 
 const subscriptionSchema = new mongoose.Schema(
     {
@@ -31,6 +33,7 @@ const subscriptionSchema = new mongoose.Schema(
             type: Number,
             required: [true, 'Cost is required'],
             min: [0.01, 'Cost must be greater than 0'],
+            max: [MAX_COST, `Cost must be ${MAX_COST} or less`],
         },
         billingCycle: {
             type: String,
@@ -79,10 +82,7 @@ const subscriptionSchema = new mongoose.Schema(
             type: Number,
             default: null,
         },
-        lastNotifiedBillingDate: {
-            type: Date,
-            default: null,
-        },
+        // When the last reminder email was sent (for debugging / audit only)
         lastNotifiedAt: {
             type: Date,
             default: null,
@@ -95,27 +95,26 @@ const subscriptionSchema = new mongoose.Schema(
     }
 );
 
+// Forget which reminders were sent, so the next billing date gets fresh reminders
+const clearReminderState = (sub) => {
+    sub.lastReminderSentForDate = null;
+    sub.lastReminderDaysLeft = null;
+};
+
 subscriptionSchema.pre('save', function () {
+    // Paused / Cancelled subscriptions are not billed, so no Auto-Pay and no reminders
     if (this.status === 'Paused' || this.status === 'Cancelled') {
         this.autoPay = false;
-        this.lastReminderSentForDate = null;
-        this.lastReminderDaysLeft = null;
-        this.lastNotifiedBillingDate = null;
-        this.lastNotifiedAt = null;
+        clearReminderState(this);
         return;
     }
 
-    if (this.isModified('nextBillingDate')) {
-        this.lastReminderSentForDate = null;
-        this.lastReminderDaysLeft = null;
-        this.lastNotifiedBillingDate = null;
-        this.lastNotifiedAt = null;
-    } else if (!this.nextBillingDate) {
+    if (!this.nextBillingDate) {
         this.nextBillingDate = calculateNextBillingDate(this.startDate, this.billingCycle);
-        this.lastReminderSentForDate = null;
-        this.lastReminderDaysLeft = null;
-        this.lastNotifiedBillingDate = null;
-        this.lastNotifiedAt = null;
+        clearReminderState(this);
+    } else if (this.isModified('nextBillingDate')) {
+        // New billing date (renewed, resumed, or start date / cycle edited)
+        clearReminderState(this);
     }
 });
 

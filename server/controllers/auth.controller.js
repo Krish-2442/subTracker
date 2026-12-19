@@ -16,7 +16,7 @@ export const register = async (req, res, next) => {
 
         const existingUser = await User.findOne({ email: email.toLowerCase().trim() });
         if (existingUser) {
-            return res.status(400).json({ message: 'A user with this email already exists' });
+            return res.status(409).json({ message: 'A user with this email already exists' });
         }
 
         const user = await User.create({

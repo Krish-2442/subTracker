@@ -2,6 +2,12 @@ export const errorMiddleware = (err, req, res, next) => {
     let statusCode = err.statusCode || 500;
     let message = err.message || 'Internal Server Error';
 
+    // Request body is not valid JSON (thrown by express.json())
+    if (err.type === 'entity.parse.failed') {
+        statusCode = 400;
+        message = 'Request body must be valid JSON';
+    }
+
     // Mongoose schema validation failed (e.g. cost below minimum)
     if (err.name === 'ValidationError') {
         statusCode = 400;

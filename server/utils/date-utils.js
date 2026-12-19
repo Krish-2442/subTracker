@@ -12,6 +12,15 @@ export const normalizeDate = (dateInput) => {
     if (!dateInput) return null;
     const d = new Date(dateInput);
     if (isNaN(d.getTime())) return null;
+
+    // Reject impossible dates like "2026-02-30" (JavaScript would silently turn it into March 2)
+    if (typeof dateInput === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateInput)) {
+        const [year, month, day] = dateInput.split('-').map(Number);
+        if (d.getUTCFullYear() !== year || d.getUTCMonth() + 1 !== month || d.getUTCDate() !== day) {
+            return null;
+        }
+    }
+
     return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
 };
 

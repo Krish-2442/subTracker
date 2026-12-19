@@ -1,4 +1,4 @@
-import Subscription, { BILLING_CYCLES, CATEGORIES, STATUSES } from '../models/subscription.model.js';
+import Subscription, { BILLING_CYCLES, CATEGORIES, STATUSES, MAX_COST } from '../models/subscription.model.js';
 import { syncSubscriptionLifecycles } from '../utils/lifecycle.js';
 import {
     normalizeDate,
@@ -47,6 +47,9 @@ const validateSubscription = (body, isUpdate) => {
         const cost = Number(body.cost);
         if (!Number.isFinite(cost) || cost <= 0) {
             return 'Cost must be a number greater than 0';
+        }
+        if (cost > MAX_COST) {
+            return `Cost must be ${MAX_COST} or less`;
         }
     }
 
@@ -98,12 +101,12 @@ export const getSubscriptions = async (req, res, next) => {
         }
 
         // Filter by category
-        if (category && category !== 'All Categories') {
+        if (typeof category === 'string' && category && category !== 'All Categories') {
             filter.category = category;
         }
 
         // Filter by status (Active, Paused, Cancelled)
-        if (status) {
+        if (typeof status === 'string' && status) {
             filter.status = formatStatus(status);
         }
 
