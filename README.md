@@ -26,6 +26,8 @@ npm run dev
 
 The API server starts on `http://localhost:5001`. The server refuses to start if `MONGODB_URI` or `JWT_SECRET` is missing.
 
+If your local `.env` points at a shared or production database, set `DISABLE_REMINDER_JOB=true` so the local server never sends reminder emails to real users.
+
 ### Frontend
 
 ```bash
@@ -71,19 +73,24 @@ There is no automated test suite yet (`npm test` in `server/` is a placeholder).
 
 Every subscription query is filtered by the logged-in user's id, so a user can only ever see or change their own data (other users' records return 404).
 
+Status codes: `400` invalid input (including malformed ids and impossible dates such as `2026-02-30`), `401` missing/invalid/expired token or wrong credentials, `404` not found, `409` email already registered.
+
 ## Business Rules
 
-- **Next billing date:** a future start date bills on that date. Otherwise the app counts whole cycles from the original start date until it reaches today or later. Month-end dates are clamped (Jan 31 → Feb 28/29 → Mar 31) with no permanent drift.
+- **Next billing date:** the start date is the first payment. A future start date bills on that date (shown as "First payment"). Otherwise the app counts whole cycles from the original start date until it reaches today or later. Month-end dates are clamped (Jan 31 → Feb 28/29 → Mar 31) with no permanent drift.
 - **Auto-Pay ON:** when a billing date passes, the subscription renews to the next cycle.
 - **Auto-Pay OFF:** the subscription stays active until its billing date, then expires (status becomes Cancelled), like turning off auto-renew.
 - **Due today** still counts as active for the whole day; renewal/expiry only happens once the date is in the past.
-- **Paused / Cancelled:** excluded from spend totals and reminders. Resuming recalculates the next billing date from the original start date.
-- **Spend:** weekly = cost × 52 / 12 per month, yearly = cost / 12 per month. Annual spend = monthly spend × 12. Only Active subscriptions count.
+- **Editing:** changing only the name, cost or category never moves the billing date. Changing the start date or billing cycle recalculates it and resets reminder tracking.
+- **Paused / Cancelled:** excluded from spend totals and reminders. Resuming recalculates the next billing date from the original start date (always today or later) and turns Auto-Pay back on.
+- **Spend:** weekly = cost × 52 / 12 per month, yearly = cost / 12 per month. Annual spend = monthly spend × 12. Only Active subscriptions count (including ones with a future start date, since they are a committed recurring cost). The dashboard totals always cover all active subscriptions; table filters don't change them.
+- **Limits:** name 2–50 characters, cost ₹0.01–₹10,00,000, start year 2000–2100. Amounts are rounded to 2 decimals and shown as ₹1,234.50 everywhere (dashboard and emails).
 - **Dates** are stored as calendar dates (UTC midnight) and "today" is calculated in India time (IST) on both server and client.
 
 ## Billing Reminders
 
-- A daily cron job (9 AM IST) sends an email when a renewal is 3–5 days away and again at 0–2 days.
+- A daily cron job (9 AM IST) sends an email when a renewal is 3–5 days away and again at 0–2 days ("today" / "tomorrow" / "in N days").
+- Auto-Pay ON emails say the subscription will be charged; Auto-Pay OFF emails say it ends on that date and how to keep it. Subscription names are HTML-escaped.
 - Each reminder is sent at most once per billing date (tracked on the subscription), so restarts or repeated runs never send duplicates.
 - The job also runs once when the server starts, to catch up if the server was asleep at 9 AM (Render free tier sleeps after inactivity).
 - Lifecycle updates (renew/expire) also run on every dashboard request, so data is correct even if the cron job never ran.

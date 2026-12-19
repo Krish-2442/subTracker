@@ -1,1 +1,18 @@
+# OS / editor files
 .DS_Store
+.vscode/*
+!.vscode/extensions.json
+.idea
+
+# Dependencies and build output (client/ and server/ also have their own .gitignore)
+node_modules/
+dist/
+
+# Secrets - never commit real environment files
+.env
+.env.local
+.env.*.local
+
+# Logs
+*.log
+logs/
