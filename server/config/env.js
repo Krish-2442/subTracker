@@ -28,3 +28,6 @@ export const MAIL_FROM = process.env.MAIL_FROM || (MAIL_USER ? `SubTracker <${MA
 
 export const BILLING_REMINDER_CRON = process.env.BILLING_REMINDER_CRON || '0 9 * * *';
 export const REMINDER_TIME_ZONE = process.env.REMINDER_TIME_ZONE || 'Asia/Kolkata';
+// Set DISABLE_REMINDER_JOB=true when developing against a shared database,
+// so a local server never emails real users
+export const REMINDER_JOB_ENABLED = process.env.DISABLE_REMINDER_JOB !== 'true';

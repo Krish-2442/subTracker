@@ -4,19 +4,13 @@ import { MAIL_USER, MAIL_PASSWORD, MAIL_HOST, MAIL_PORT, MAIL_SECURE } from './e
 let transporter = null;
 let warnedMissingCredentials = false;
 
-export const resolveCredentials = () => {
-    return {
-        user: MAIL_USER,
-        pass: MAIL_PASSWORD,
-    };
-};
-
 export const getTransporter = () => {
     if (transporter) {
         return transporter;
     }
 
-    const { user, pass } = resolveCredentials();
+    const user = MAIL_USER;
+    const pass = MAIL_PASSWORD;
 
     if (!user || !pass) {
         if (!warnedMissingCredentials) {

@@ -65,8 +65,7 @@ export const runBillingReminderJob = async () => {
 
             try {
                 const info = await sendBillingReminderEmail({
-                    recipient: sub.userId,
-                    to: sub.userId.email,
+                    user: sub.userId, // populated with name + email
                     subscription: sub,
                     daysUntilBilling: daysLeft,
                 });
@@ -76,7 +75,6 @@ export const runBillingReminderJob = async () => {
 
                 sub.lastReminderDaysLeft = tier;
                 sub.lastReminderSentForDate = sub.nextBillingDate;
-                sub.lastNotifiedBillingDate = sub.nextBillingDate;
                 sub.lastNotifiedAt = new Date();
                 await sub.save();
                 console.log(`[Reminder] Sent to ${sub.userId.email} for "${sub.name}" (${daysLeft} days left)`);
