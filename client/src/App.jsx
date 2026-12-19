@@ -364,7 +364,7 @@ const Dashboard = () => {
                 {/* 3. Middle Section: Category Breakdown Chart & All Subscriptions Table */}
                 <div className="grid grid-cols-1 gap-5 lg:grid-cols-5">
                     {/* Left: Recharts Category Breakdown */}
-                    <div className="lg:col-span-2">
+                    <div className="lg:col-span-2 self-start lg:sticky lg:top-20">
                         <SpendingChart
                             data={chartData}
                             totalMonthly={monthlySpend}

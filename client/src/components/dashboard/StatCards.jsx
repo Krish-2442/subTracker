@@ -25,7 +25,7 @@ const StatCards = ({ monthlySpend = 0, annualSpend = 0, activeSubs = 0, loading 
             <div className="bg-white border rounded-lg p-4 shadow-sm">
                 <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">Annual Spend</p>
                 <p className="mt-2 text-2xl font-bold text-gray-900">{formatCurrency(annualSpend)}</p>
-                <p className="mt-1 text-xs text-gray-400">Projected 12-month expense</p>
+                <p className="mt-1 text-xs text-gray-400">Annualized active rate</p>
             </div>
 
             {/* Card 3: Active Subs */}

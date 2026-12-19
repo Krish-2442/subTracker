@@ -63,8 +63,9 @@ const SubscriptionTable = ({
     };
 
     // Shared helper: render action buttons
-    const renderActions = (sub, isDeleting, status) => (
-        <div className="flex items-center flex-wrap gap-1.5">
+    // singleLine = true keeps all buttons on one row (desktop table)
+    const renderActions = (sub, isDeleting, status, singleLine = false) => (
+        <div className={`flex items-center gap-1.5 ${singleLine ? 'flex-nowrap whitespace-nowrap justify-end' : 'flex-wrap'}`}>
             {status === 'Active' && (
                 <button
                     onClick={() => onQuickStatus && onQuickStatus(sub, 'Paused')}
@@ -102,7 +103,7 @@ const SubscriptionTable = ({
 
     // Shared helper: render billing cycle + autopay
     const renderCycleAutoPay = (sub, status) => (
-        <div className="flex items-center gap-1.5 flex-wrap">
+        <div className="flex flex-col items-start gap-1">
             <span className="text-xs bg-gray-100 px-2 py-0.5 rounded border capitalize text-gray-700">
                 {sub.billingCycle}
             </span>
@@ -140,10 +141,12 @@ const SubscriptionTable = ({
         if (days === 0) hint = 'Due today';
         else if (days === 1) hint = 'Tomorrow';
         else if (isFirstPayment) hint = 'First payment';
+        // Auto-Pay off: this date is when access ends, not a charge date
+        if (!sub.autoPay && !isFirstPayment) hint = days === 0 ? 'Access ends today' : 'Access ends';
 
         return (
             <span className="text-xs font-medium">
-                {formatDate(sub.nextBillingDate)}
+                <span className="whitespace-nowrap">{formatDate(sub.nextBillingDate)}</span>
                 {hint && (
                     <span className={`block text-[10px] ${days === 0 ? 'text-amber-600 font-semibold' : 'text-gray-400 font-normal'}`}>
                         {hint}
@@ -233,9 +236,7 @@ const SubscriptionTable = ({
                                         <td className="px-3 py-2.5 text-gray-700">{renderNextBilling(sub, status)}</td>
                                         <td className="px-3 py-2.5">{renderStatusBadge(status)}</td>
                                         <td className="px-3 py-2.5 text-right whitespace-nowrap pr-4">
-                                            <div className="inline-flex items-center justify-end gap-1.5">
-                                                {renderActions(sub, isDeleting, status)}
-                                            </div>
+                                            {renderActions(sub, isDeleting, status, true)}
                                         </td>
                                     </tr>
                                 );
