@@ -4,7 +4,8 @@ const API = axios.create({
     baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5001/api',
 });
 
-// Automatically attach JWT token to every outgoing request
+// Automatically attach JWT token to every outgoing request.
+// The token is read from localStorage each time, so login/logout take effect immediately.
 API.interceptors.request.use((config) => {
     const token = localStorage.getItem('subtracker_token');
     if (token) {
@@ -12,16 +13,6 @@ API.interceptors.request.use((config) => {
     }
     return config;
 });
-
-export const setAuthToken = (token) => {
-    if (token) {
-        API.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-    }
-};
-
-export const clearAuthToken = () => {
-    delete API.defaults.headers.common['Authorization'];
-};
 
 // Handle 401 Unauthorized responses globally
 // The API.interceptors.response.use() method is used to intercept responses from the server. It takes two arguments: a function to handle successful responses and a function to handle errors. In this case, we are only interested in handling errors, specifically 401 Unauthorized errors. When a 401 error is encountered, the user's token and user data are removed from localStorage, the Authorization header is cleared, and the user is redirected to the login page if they are not already there. This ensures that users are logged out and cannot access protected routes when their session expires or their token becomes invalid.
@@ -31,7 +22,6 @@ API.interceptors.response.use(
         if (error.response?.status === 401) {
             localStorage.removeItem('subtracker_token');
             localStorage.removeItem('subtracker_user');
-            clearAuthToken();
             // Redirect to login if not already there
             if (window.location.pathname !== '/login' && window.location.pathname !== '/register') {
                 window.location.href = '/login';

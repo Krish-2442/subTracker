@@ -1,7 +1,8 @@
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip } from 'recharts';
+import { formatCurrency } from '../../utils/formatters';
 
-// Simple standard color palette
-const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'];
+// One color per category (there are 6 categories), so no two slices share a color
+const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#64748b'];
 
 const SpendingChart = ({ data = [], totalMonthly = 0, loading = false }) => {
     if (loading) {
@@ -12,13 +13,7 @@ const SpendingChart = ({ data = [], totalMonthly = 0, loading = false }) => {
         );
     }
 
-    // Calculate total spend using a simple for loop if not passed
-    let total = Number(totalMonthly) || 0;
-    if (total <= 0 && data.length > 0) {
-        for (let i = 0; i < data.length; i++) {
-            total += Number(data[i].amount) || 0;
-        }
-    }
+    const total = Number(totalMonthly) || 0;
 
     if (!data || data.length === 0 || total <= 0) {
         return (
@@ -60,14 +55,14 @@ const SpendingChart = ({ data = [], totalMonthly = 0, loading = false }) => {
                                 />
                             ))}
                         </Pie>
-                        <Tooltip />
+                        <Tooltip formatter={(value) => [formatCurrency(value), 'Per month']} />
                     </PieChart>
                 </ResponsiveContainer>
             </div>
 
             {/* Simple readable paragraph for Total Monthly */}
             <p className="mt-2 text-center text-sm font-semibold text-gray-800">
-                Total Monthly: ₹{total.toFixed(2)}
+                Total Monthly: {formatCurrency(total)}
             </p>
 
             {/* Chart Legend */}
@@ -83,7 +78,7 @@ const SpendingChart = ({ data = [], totalMonthly = 0, loading = false }) => {
                                 {entry.category}
                             </span>
                             <span className="text-xs font-semibold text-gray-800">
-                                ₹{entry.amount.toFixed(2)}
+                                {formatCurrency(entry.amount)}
                             </span>
                         </div>
                     ))}

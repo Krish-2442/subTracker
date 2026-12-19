@@ -1,17 +1,13 @@
 export const TIMEZONE_IST = 'Asia/Kolkata';
 
+// ₹1,234.50 - same format as the reminder email (server/utils/email-template.js)
 export const formatCurrency = (amount) => {
-    const value = Number(amount) || 0;
-    try {
-        return new Intl.NumberFormat('en-IN', {
-            style: 'currency',
-            currency: 'INR',
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2,
-        }).format(value);
-    } catch {
-        return `₹${value.toFixed(2)}`;
-    }
+    return new Intl.NumberFormat('en-IN', {
+        style: 'currency',
+        currency: 'INR',
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    }).format(Number(amount) || 0);
 };
 
 export const getISTDateParts = (dateInput = new Date()) => {

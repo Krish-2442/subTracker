@@ -1,43 +1,41 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import Button from '../common/Button';
 import Input from '../common/Input';
 import { toDateInputValue } from '../../utils/formatters';
-import { CATEGORIES, SELECT_CLASSES } from '../../utils/constants';
+import { CATEGORIES, BILLING_CYCLES, SELECT_CLASSES, MAX_NAME_LENGTH, MAX_COST } from '../../utils/constants';
 
-const getInitialForm = () => ({
-    name: '',
-    cost: '',
-    billingCycle: 'monthly',
-    category: 'Entertainment',
-    startDate: toDateInputValue(new Date()),
-    status: 'Active',
-    autoPay: true,
-});
+// Starting values: an empty form for "Add", or the subscription's values for "Edit".
+// App.jsx gives this form a new `key` for each subscription, so this runs once per form.
+const getInitialForm = (initial) => {
+    if (!initial) {
+        return {
+            name: '',
+            cost: '',
+            billingCycle: 'monthly',
+            category: 'Entertainment',
+            startDate: toDateInputValue(new Date()),
+            status: 'Active',
+            autoPay: true,
+        };
+    }
+
+    // The server always sends status as 'Active', 'Paused' or 'Cancelled'
+    const status = initial.status || 'Active';
+    return {
+        name: initial.name || '',
+        cost: initial.cost || '',
+        billingCycle: initial.billingCycle || 'monthly',
+        category: initial.category || 'Entertainment',
+        startDate: toDateInputValue(initial.startDate || new Date()),
+        status: status,
+        autoPay: status === 'Active' ? initial.autoPay !== false : false,
+    };
+};
 
 const SubscriptionForm = ({ initial, onSubmit, onCancel }) => {
-    const [form, setForm] = useState(getInitialForm);
+    const [form, setForm] = useState(() => getInitialForm(initial));
     const [errors, setErrors] = useState({});
     const [isSubmitting, setIsSubmitting] = useState(false);
-
-    useEffect(() => {
-        if (initial) {
-            // The server always sends status as 'Active', 'Paused' or 'Cancelled'
-            const status = initial.status || 'Active';
-            const isPausedOrCancelled = status === 'Paused' || status === 'Cancelled';
-            setForm({
-                name: initial.name || '',
-                cost: initial.cost || '',
-                billingCycle: initial.billingCycle || 'monthly',
-                category: initial.category || 'Entertainment',
-                startDate: toDateInputValue(initial.startDate || new Date()),
-                status: status,
-                autoPay: isPausedOrCancelled ? false : (initial.autoPay !== undefined ? initial.autoPay : true),
-            });
-        } else {
-            setForm(getInitialForm());
-        }
-        setErrors({});
-    }, [initial]);
 
     const handleChange = (e) => {
         const { name, value, type, checked } = e.target;
@@ -46,8 +44,10 @@ const SubscriptionForm = ({ initial, onSubmit, onCancel }) => {
         setForm((prev) => {
             const updated = { ...prev, [name]: newValue };
 
-            if (name === 'status' && (value === 'Paused' || value === 'Cancelled')) {
-                updated.autoPay = false;
+            // Paused / Cancelled are not billed. Switching back to Active turns Auto-Pay on,
+            // the same as the Resume button in the table (it can be switched off below).
+            if (name === 'status') {
+                updated.autoPay = value === 'Active';
             }
 
             return updated;
@@ -70,8 +70,8 @@ const SubscriptionForm = ({ initial, onSubmit, onCancel }) => {
             newErrors.name = 'Subscription name is required';
         } else if (trimmedName.length < 2) {
             newErrors.name = 'Name must be at least 2 characters';
-        } else if (trimmedName.length > 50) {
-            newErrors.name = 'Name must be 50 characters or less';
+        } else if (trimmedName.length > MAX_NAME_LENGTH) {
+            newErrors.name = `Name must be ${MAX_NAME_LENGTH} characters or less`;
         }
 
         const costNum = parseFloat(form.cost);
@@ -81,10 +81,16 @@ const SubscriptionForm = ({ initial, onSubmit, onCancel }) => {
             newErrors.cost = 'Cost must be a valid number';
         } else if (costNum <= 0) {
             newErrors.cost = 'Cost must be greater than 0';
+        } else if (costNum > MAX_COST) {
+            newErrors.cost = `Cost must be ${MAX_COST} or less`;
         }
 
+        // The date input gives "YYYY-MM-DD"; the server accepts years 2000-2100
+        const year = Number(form.startDate.slice(0, 4));
         if (!form.startDate) {
             newErrors.startDate = 'Start date is required';
+        } else if (year < 2000 || year > 2100) {
+            newErrors.startDate = 'Year must be between 2000 and 2100';
         }
 
         setErrors(newErrors);
@@ -166,9 +172,11 @@ const SubscriptionForm = ({ initial, onSubmit, onCancel }) => {
                         onChange={handleChange}
                         className={SELECT_CLASSES}
                     >
-                        <option value="monthly">Monthly</option>
-                        <option value="yearly">Yearly</option>
-                        <option value="weekly">Weekly</option>
+                        {BILLING_CYCLES.map((cycle) => (
+                            <option key={cycle.value} value={cycle.value}>
+                                {cycle.label}
+                            </option>
+                        ))}
                     </select>
                 </div>
                 <div>
@@ -200,6 +208,8 @@ const SubscriptionForm = ({ initial, onSubmit, onCancel }) => {
                     id="startDate"
                     name="startDate"
                     type="date"
+                    min="2000-01-01"
+                    max="2100-12-31"
                     value={form.startDate}
                     onChange={handleChange}
                     error={errors.startDate}

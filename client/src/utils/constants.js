@@ -1,3 +1,4 @@
+// Same lists as the server (server/models/subscription.model.js)
 export const CATEGORIES = [
     'Entertainment',
     'Productivity',
@@ -20,18 +21,15 @@ export const BILLING_CYCLES = [
     { label: 'Weekly', value: 'weekly' },
 ];
 
+// Same limits as the server
+export const MAX_NAME_LENGTH = 50;
+export const MAX_COST = 1000000;
+
 export const SORT_OPTIONS = [
     { label: 'Next Billing', value: 'nextBillingDate' },
     { label: 'Name', value: 'name' },
     { label: 'Cost', value: 'cost' },
 ];
 
-export const DEFAULT_SUBSCRIPTION_SORT = {
-    sortBy: 'nextBillingDate',
-    order: 'asc',
-};
-
 export const SELECT_CLASSES =
     'w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 transition-colors focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer';
-
-export const CURRENCY_SYMBOL = '₹';

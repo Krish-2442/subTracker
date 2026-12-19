@@ -1,4 +1,4 @@
-import { formatDate } from '../../utils/formatters';
+import { formatDate, formatCurrency, daysUntil, toDateInputValue } from '../../utils/formatters';
 
 const SubscriptionTable = ({
     subscriptions = [],
@@ -131,7 +131,26 @@ const SubscriptionTable = ({
     const renderNextBilling = (sub, status) => {
         if (status === 'Paused') return <span className="text-amber-600 font-medium text-xs">Paused</span>;
         if (status === 'Cancelled') return <span className="text-gray-400 text-xs">Cancelled</span>;
-        return <span className="text-xs font-medium">{sub.nextBillingDate ? formatDate(sub.nextBillingDate) : '—'}</span>;
+        if (!sub.nextBillingDate) return <span className="text-xs">—</span>;
+
+        // Small hint under the date: due today / tomorrow, or the first payment of a future start date
+        const days = daysUntil(sub.nextBillingDate);
+        const isFirstPayment = toDateInputValue(sub.startDate) === toDateInputValue(sub.nextBillingDate);
+        let hint = '';
+        if (days === 0) hint = 'Due today';
+        else if (days === 1) hint = 'Tomorrow';
+        else if (isFirstPayment) hint = 'First payment';
+
+        return (
+            <span className="text-xs font-medium">
+                {formatDate(sub.nextBillingDate)}
+                {hint && (
+                    <span className={`block text-[10px] ${days === 0 ? 'text-amber-600 font-semibold' : 'text-gray-400 font-normal'}`}>
+                        {hint}
+                    </span>
+                )}
+            </span>
+        );
     };
 
     return (
@@ -161,7 +180,7 @@ const SubscriptionTable = ({
                                 </div>
                                 <div>
                                     <span className="text-gray-400 uppercase tracking-wider text-[10px]">Cost</span>
-                                    <p className="text-gray-900 font-bold">₹{Number(sub.cost || 0).toFixed(2)}</p>
+                                    <p className="text-gray-900 font-bold">{formatCurrency(sub.cost)}</p>
                                 </div>
                                 <div>
                                     <span className="text-gray-400 uppercase tracking-wider text-[10px]">Next Billing</span>
@@ -209,7 +228,7 @@ const SubscriptionTable = ({
                                     >
                                         <td className="px-3 py-2.5 font-semibold text-gray-900">{sub.name}</td>
                                         <td className="px-3 py-2.5 text-gray-600">{sub.category}</td>
-                                        <td className="px-3 py-2.5 font-bold text-gray-900">₹{Number(sub.cost || 0).toFixed(2)}</td>
+                                        <td className="px-3 py-2.5 font-bold text-gray-900">{formatCurrency(sub.cost)}</td>
                                         <td className="px-3 py-2.5">{renderCycleAutoPay(sub, status)}</td>
                                         <td className="px-3 py-2.5 text-gray-700">{renderNextBilling(sub, status)}</td>
                                         <td className="px-3 py-2.5">{renderStatusBadge(status)}</td>

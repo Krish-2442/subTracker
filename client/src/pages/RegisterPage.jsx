@@ -4,9 +4,8 @@ import { AlertCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { pingServer } from '../services/api';
 
-const RegisterPage = ({ onRegister }) => {
-    const auth = useAuth();
-    const handleRegister = onRegister || auth?.register;
+const RegisterPage = () => {
+    const { register } = useAuth();
     const [name, setName] = useState('');
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
@@ -32,6 +31,10 @@ const RegisterPage = ({ onRegister }) => {
             setError('Name must be at least 2 characters');
             return;
         }
+        if (name.trim().length > 50) {
+            setError('Name must be 50 characters or less');
+            return;
+        }
         if (!email.trim()) {
             setError('Email is required');
             return;
@@ -51,7 +54,7 @@ const RegisterPage = ({ onRegister }) => {
 
         setLoading(true);
         try {
-            await handleRegister(name.trim(), email.trim(), password);
+            await register(name.trim(), email.trim(), password);
             navigate('/dashboard', { replace: true });
         } catch (err) {
             setError(err.response?.data?.message || 'Registration failed. Please try again.');

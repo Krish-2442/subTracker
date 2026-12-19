@@ -1,4 +1,4 @@
-import { formatDate } from '../../utils/formatters';
+import { formatDate, formatCurrency } from '../../utils/formatters';
 
 const UpcomingAlerts = ({ upcoming = [] }) => {
     if (!upcoming || upcoming.length === 0) return null;
@@ -27,7 +27,7 @@ const UpcomingAlerts = ({ upcoming = [] }) => {
                 </h3>
                 <div className="flex items-center gap-2">
                     <span className="bg-emerald-50 text-emerald-700 text-xs font-semibold px-2.5 py-0.5 rounded border border-emerald-200">
-                        Auto-Pay Due: ₹{autoPayTotal.toFixed(2)}
+                        Auto-Pay Due: {formatCurrency(autoPayTotal)}
                     </span>
                     <span className="bg-gray-100 text-gray-600 text-xs font-medium px-2 py-0.5 rounded border">
                         {upcomingSoon.length} renewal{upcomingSoon.length > 1 ? 's' : ''}
@@ -39,7 +39,7 @@ const UpcomingAlerts = ({ upcoming = [] }) => {
                 {upcomingSoon.map((sub) => {
                     let daysText = 'Due soon';
                     if (sub.days !== undefined) {
-                        if (sub.days === 0) daysText = 'Today';
+                        if (sub.days === 0) daysText = 'Due today';
                         else if (sub.days === 1) daysText = 'Tomorrow';
                         else daysText = `In ${sub.days} days`;
                     }
@@ -51,18 +51,18 @@ const UpcomingAlerts = ({ upcoming = [] }) => {
                                 <span className="text-xs text-gray-500 ml-2">
                                     {formatDate(sub.nextBillingDate)}
                                 </span>
-                                <span className={`text-[10px] ml-2 px-1.5 py-0.5 rounded border ${
+                                <span className={`inline-block whitespace-nowrap text-[10px] ml-2 px-1.5 py-0.5 rounded border ${
                                     sub.autoPay
                                         ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                         : 'bg-amber-50 text-amber-700 border-amber-200'
                                 }`}>
-                                    {sub.autoPay ? 'Auto-Renew' : 'Manual / Expires'}
+                                    {sub.autoPay ? 'Auto-Pay' : 'Ends (Auto-Pay off)'}
                                 </span>
                             </div>
 
-                            <div className="text-right">
+                            <div className="text-right whitespace-nowrap shrink-0 ml-3">
                                 <span className="text-xs font-medium text-gray-500 mr-2">{daysText}</span>
-                                <span className="font-bold text-gray-900">₹{Number(sub.cost || 0).toFixed(2)}</span>
+                                <span className="font-bold text-gray-900">{formatCurrency(sub.cost)}</span>
                             </div>
                         </div>
                     );

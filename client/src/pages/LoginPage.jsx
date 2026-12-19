@@ -4,9 +4,8 @@ import { AlertCircle } from 'lucide-react'; // AlertCircle provides collection o
 import { useAuth } from '../context/AuthContext';
 import { pingServer } from '../services/api';
 
-const LoginPage = ({ onLogin }) => {
-    const auth = useAuth();
-    const handleLogin = onLogin || auth?.login;
+const LoginPage = () => {
+    const { login } = useAuth();
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
@@ -33,7 +32,7 @@ const LoginPage = ({ onLogin }) => {
 
         setLoading(true);
         try {
-            await handleLogin(email.trim(), password);
+            await login(email.trim(), password);
             navigate('/dashboard', { replace: true });
         } catch (err) {
             setError(err.response?.data?.message || 'Login failed. Please check your credentials.');

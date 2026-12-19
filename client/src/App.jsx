@@ -23,15 +23,7 @@ import { daysUntil } from './utils/formatters';
 
 /* ─── Protected Route Wrapper ─── */
 const ProtectedRoute = ({ children }) => {
-    const { user, loading } = useAuth(); // useAuth is a custom hook that provides access to the authentication state and functions from the AuthContext. It returns an object containing the current user, loading state, and authentication functions like login, register, and logout.
-
-    if (loading) {
-        return (
-            <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-                <p className="text-gray-500 text-sm">Loading SubTracker...</p>
-            </div>
-        );
-    }
+    const { user } = useAuth(); // useAuth is a custom hook that provides access to the authentication state and functions from the AuthContext. It returns an object containing the current user and authentication functions like login, register, and logout.
 
     if (!user) {
         return <Navigate to="/login" replace />; // replace means that the current entry in the history stack will be replaced with the new one.
@@ -65,9 +57,9 @@ const Dashboard = () => {
     // Simple async function to fetch all subscriptions
     const fetchSubscriptions = async () => {
         try {
-            setError(null);
             const res = await getSubscriptions();
             setSubscriptions(res.data);
+            setError(null);
         } catch (err) {
             console.error('Error fetching subscriptions:', err);
             setError('Failed to load subscription data. Please check connection and try again.');
@@ -199,7 +191,12 @@ const Dashboard = () => {
         } else if (filters.sortBy === 'cost') {
             return (Number(a.cost || 0) - Number(b.cost || 0)) * orderMultiplier;
         } else {
-            // Default sort: nextBillingDate
+            // Default sort: nextBillingDate.
+            // Paused / Cancelled subscriptions have no upcoming bill, so they always go last.
+            const aInactive = a.status !== 'Active';
+            const bInactive = b.status !== 'Active';
+            if (aInactive !== bInactive) return aInactive ? 1 : -1;
+
             const dateA = new Date(a.nextBillingDate || 0).getTime();
             const dateB = new Date(b.nextBillingDate || 0).getTime();
             return (dateA - dateB) * orderMultiplier;
@@ -418,7 +415,9 @@ const Dashboard = () => {
                 }}
                 title={editing ? 'Edit Subscription' : 'Add Subscription'}
             >
+                {/* key: a new key gives a fresh form, so the fields always match the subscription being edited */}
                 <SubscriptionForm
+                    key={editing ? editing._id : 'new'}
                     initial={editing}
                     onSubmit={handleSubmit}
                     onCancel={() => {
@@ -444,28 +443,17 @@ const Dashboard = () => {
 
 /* Root Route Redirect */
 const RootRedirect = () => {
-    const { user, loading } = useAuth();
-
-    if (loading) {
-        return (
-            <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-                <p className="text-gray-500 text-sm">Loading SubTracker...</p>
-            </div>
-        );
-    }
-
+    const { user } = useAuth();
     return <Navigate to={user ? '/dashboard' : '/login'} replace />;
 };
 
 /* Main App with Clean Routing (No Custom 404 Component) */
 const App = () => {
-    const { login, register } = useAuth();
-
     return (
         <Routes>
             {/* Public routes - Direct URL navigation ALWAYS opens Login or Register */}
-            <Route path="/login" element={<LoginPage onLogin={login} />} />
-            <Route path="/register" element={<RegisterPage onRegister={register} />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
 
             {/* Protected dashboard route */}
             <Route
