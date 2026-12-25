@@ -22,18 +22,18 @@ Streaming services, SaaS tools and memberships renew on different cycles (weekly
 
 ## Key Features & Business Logic
 
-- **Accurate renewal date math:** the next billing date is calculated from the original `startDate` by counting whole cycles, with month-end clamping (`Jan 31 → Feb 28 → Mar 31`) and no drift. Dates are stored at UTC midnight, and "today" is computed in IST (`Asia/Kolkata`) on both client and server so calendar days always match. A future start date is shown as the first payment.
+- **Accurate renewal date math:** the next billing date is calculated from the original `startDate` by counting whole cycles, with month-end clamping (`Jan 31 → Feb 28 → Mar 31`) and no drift. Dates are stored at UTC midnight, and "today" is computed in IST (`Asia/Kolkata`) on both client and server so calendar days always match. With Auto-Pay ON, a future start date is shown as the first payment. With Auto-Pay OFF, the date shown is the end of the first period, so the subscription stays active through it.
 - **Auto-Pay lifecycle:** with **Auto-Pay ON**, a subscription moves to the next cycle once its billing date has passed. With **Auto-Pay OFF**, it stays active through the due date and expires (status `Cancelled`) afterwards. These updates run automatically whenever the dashboard loads data.
 - **Consistent spend math:** totals include Active subscriptions only. Monthly equivalents are `Weekly = cost × 52 ÷ 12` and `Yearly = cost ÷ 12`, and `Annual = Monthly × 12`. Amounts use the same `₹` formatting (e.g. `₹1,234.50`) across stat cards, the chart, the table and reminder emails.
 - **Security & validation:** JWT authentication with bcrypt-hashed passwords, and the server refuses to start without `JWT_SECRET` (or `MONGODB_URI`). Every query is scoped to the logged-in user, so other users' records return `404`. Input is validated server-side, and search terms are regex-escaped.
-- **Billing reminders (Nodemailer SMTP):** a scheduled daily check (9 AM IST by default) plus a non-blocking catch-up run when the server starts. There are two reminder windows, `3–5 days` and `0–2 days` before renewal, and each is sent at most once per billing date, so restarts never send duplicates. Set `DISABLE_REMINDER_JOB=true` for local development against a shared database.
+- **Billing reminders (Nodemailer SMTP):** a scheduled daily check (9 AM IST by default) plus a non-blocking catch-up run when the server starts. There are two reminder windows, `3–5 days` and `0–2 days` before renewal, and each sent reminder is recorded, so a normal restart does not send it again for the same billing date. If Auto-Pay is switched after a reminder, one corrected email goes out on the next run in that window. Set `DISABLE_REMINDER_JOB=true` for local development against a shared database.
   > Render's free tier blocks outbound SMTP ports (`465`/`587`), so email delivery works locally or on a host that allows SMTP.
-- **UI:** full CRUD with client- and server-side validation, Pause/Resume and an Auto-Pay toggle from the table, category spending donut chart, search/filter/sort, toast notifications, confirm-delete dialog, accessible modal, and responsive card (mobile) or table (desktop) layouts.
+- **UI:** full CRUD with client- and server-side validation, Pause/Resume and an Auto-Pay toggle from the table, category spending donut chart, search/filter/sort, toast notifications, confirm-delete dialog, modals with dialog roles, labels and Escape-to-close (no focus trap yet), and responsive card (mobile) or table (desktop) layouts.
 
 ### Rules worth knowing
 
 - Editing only the name, cost or category never moves the billing date. Changing the start date or billing cycle recalculates it and resets reminder tracking.
-- Paused and Cancelled subscriptions are excluded from totals and reminders. Resuming recalculates the next billing date from the original start date and turns Auto-Pay back on.
+- Paused and Cancelled subscriptions are excluded from totals and reminders. Resuming recalculates the next billing date from the original start date. The web app also turns Auto-Pay back on when you resume; direct API calls must send `autoPay: true` themselves.
 - Limits: name 2–50 characters, cost ₹0.01–₹10,00,000, start year 2000–2100.
 
 ## API Endpoints
@@ -79,7 +79,7 @@ Status codes: `400` invalid input (including malformed ids and impossible dates 
 
 ## Local Setup
 
-**Prerequisites:** Node.js 18+ and a MongoDB Atlas connection string.
+**Prerequisites:** Node.js 20.19+ (or 22.12+) and a MongoDB Atlas connection string.
 
 ### 1. Server
 

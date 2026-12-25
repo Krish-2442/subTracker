@@ -22,6 +22,9 @@ export const getReminderTier = (daysLeft) => {
 export const alreadySentReminder = (sub, tier) => {
     if (sub.lastReminderDaysLeft !== tier) return false;
     if (!sub.lastReminderSentForDate || !sub.nextBillingDate) return false;
+    // Auto-Pay was switched since that email, so what it said ("will be charged" / "will end") is
+    // now wrong: send a corrected one. null = sent before this field existed, so don't send again.
+    if (sub.lastReminderAutoPay != null && sub.lastReminderAutoPay !== sub.autoPay) return false;
     const sentFor = new Date(sub.lastReminderSentForDate).getTime();
     const billingDate = new Date(sub.nextBillingDate).getTime();
     return sentFor === billingDate;
@@ -75,6 +78,7 @@ export const runBillingReminderJob = async () => {
 
                 sub.lastReminderDaysLeft = tier;
                 sub.lastReminderSentForDate = sub.nextBillingDate;
+                sub.lastReminderAutoPay = sub.autoPay;
                 sub.lastNotifiedAt = new Date();
                 await sub.save();
                 console.log(`[Reminder] Sent to ${sub.userId.email} for "${sub.name}" (${daysLeft} days left)`);

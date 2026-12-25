@@ -82,6 +82,11 @@ const subscriptionSchema = new mongoose.Schema(
             type: Number,
             default: null,
         },
+        // Auto-Pay value when the last reminder was sent ("will be charged" vs "will end")
+        lastReminderAutoPay: {
+            type: Boolean,
+            default: null,
+        },
         // When the last reminder email was sent (for debugging / audit only)
         lastNotifiedAt: {
             type: Date,
@@ -99,18 +104,19 @@ const subscriptionSchema = new mongoose.Schema(
 const clearReminderState = (sub) => {
     sub.lastReminderSentForDate = null;
     sub.lastReminderDaysLeft = null;
+    sub.lastReminderAutoPay = null;
 };
 
 subscriptionSchema.pre('save', function () {
-    // Paused / Cancelled subscriptions are not billed, so no Auto-Pay and no reminders
+    // Paused / Cancelled subscriptions are not billed, so no Auto-Pay and no reminders.
+    // The reminder state is kept, so Pause -> Resume does not send the same reminder again.
     if (this.status === 'Paused' || this.status === 'Cancelled') {
         this.autoPay = false;
-        clearReminderState(this);
         return;
     }
 
     if (!this.nextBillingDate) {
-        this.nextBillingDate = calculateNextBillingDate(this.startDate, this.billingCycle);
+        this.nextBillingDate = calculateNextBillingDate(this.startDate, this.billingCycle, this.autoPay);
         clearReminderState(this);
     } else if (this.isModified('nextBillingDate')) {
         // New billing date (renewed, resumed, or start date / cycle edited)

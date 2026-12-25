@@ -10,6 +10,13 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
+// Express 5 leaves req.body undefined when no JSON was sent. Use an empty object instead,
+// so the controllers answer with a clear 400 message and not a 500 crash.
+app.use((req, res, next) => {
+    req.body ??= {};
+    next();
+});
+
 // Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/subscriptions', subscriptionRoutes);

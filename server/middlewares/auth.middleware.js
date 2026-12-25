@@ -14,8 +14,15 @@ export const authorize = async (req, res, next) => {
         return res.status(401).json({ message: 'Not authorized — no token provided' });
     }
 
+    // Only a bad or expired token is a 401 (the client logs the user out on 401)
+    let decoded;
     try {
-        const decoded = jwt.verify(token, JWT_SECRET);
+        decoded = jwt.verify(token, JWT_SECRET);
+    } catch {
+        return res.status(401).json({ message: 'Not authorized — invalid token' });
+    }
+
+    try {
         const user = await User.findById(decoded.id);
 
         if (!user) {
@@ -25,7 +32,8 @@ export const authorize = async (req, res, next) => {
         req.user = user;
         next();
     } catch (error) {
-        return res.status(401).json({ message: 'Not authorized — invalid token' });
+        // A database problem is a server error, so it must not log the user out
+        next(error);
     }
 };
 

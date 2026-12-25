@@ -70,16 +70,18 @@ export const addCyclesToDate = (baseDate, billingCycle = 'monthly', cycleCount =
 };
 
 // Calculate the next billing date that is today or later.
-// - Future start date: the first bill is on the start date itself.
+// - Future start date, Auto-Pay ON: the first bill is on the start date itself.
+// - Future start date, Auto-Pay OFF: this date is when access ends, so it is the end of the
+//   first period (start + 1 cycle), not the day it starts.
 // - Past start date: count whole cycles from the ORIGINAL start date (start + 1, start + 2, ...)
 //   until we reach today or later. Counting from the start date (not the previous bill)
 //   means a Jan 31 plan goes Feb 28 -> Mar 31 -> Apr 30 with no permanent drift.
-export const calculateNextBillingDate = (startDate, billingCycle = 'monthly') => {
+export const calculateNextBillingDate = (startDate, billingCycle = 'monthly', autoPay = true) => {
     const today = getTodayIST();
     const start = normalizeDate(startDate) || today;
 
     if (start > today) {
-        return start;
+        return autoPay ? start : addCyclesToDate(start, billingCycle, 1);
     }
 
     let cycleCount = 1;

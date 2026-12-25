@@ -1,5 +1,5 @@
-import Subscription from '../models/subscription.model.js';
-import { getTodayIST, calculateNextBillingDate } from './date-utils.js';
+import Subscription, { STATUSES } from '../models/subscription.model.js';
+import { getTodayIST, addCyclesToDate, calculateNextBillingDate } from './date-utils.js';
 
 // Synchronize past-due subscriptions.
 // Only touches Active subscriptions whose billing date is STRICTLY in the past,
@@ -28,6 +28,15 @@ export const syncSubscriptionLifecycles = async (userId = null) => {
             await sub.save();
             results.renewed++;
         } else {
+            // Older records with a future start date stored the START of the first period here.
+            // Move those to the END of that period, so they are not cancelled one day after starting.
+            const firstPeriodEnd = addCyclesToDate(sub.startDate, sub.billingCycle, 1);
+            if (sub.nextBillingDate < firstPeriodEnd && firstPeriodEnd >= today) {
+                sub.nextBillingDate = firstPeriodEnd;
+                await sub.save();
+                continue;
+            }
+
             // AutoPay OFF -> the paid period has ended, so the subscription expires
             sub.status = 'Cancelled';
             await sub.save();
@@ -41,10 +50,12 @@ export const syncSubscriptionLifecycles = async (userId = null) => {
 // One-time cleanup: older records may have lowercase statuses ('active').
 // Convert them to the proper case so every query can simply use 'Active'.
 // Safe to run on every startup - it does nothing once the data is clean.
+// Uses the raw MongoDB collection on purpose: Mongoose also runs the status setter on query
+// filters, so Subscription.updateMany({ status: 'active' }) would really search for 'Active'.
 export const normalizeLegacyStatuses = async () => {
-    await Subscription.updateMany({ status: 'active' }, { status: 'Active' });
-    await Subscription.updateMany({ status: 'paused' }, { status: 'Paused' });
-    await Subscription.updateMany({ status: 'cancelled' }, { status: 'Cancelled' });
+    for (const status of STATUSES) {
+        await Subscription.collection.updateMany({ status: status.toLowerCase() }, { $set: { status } });
+    }
 };
 
 export default syncSubscriptionLifecycles;

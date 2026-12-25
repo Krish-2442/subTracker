@@ -30,6 +30,10 @@ const escapeRegex = (text) => {
 // On update (isUpdate = true), only the fields that were sent are checked, so quick
 // actions like Pause or the Auto-Pay toggle (which send just one or two fields) still pass.
 const validateSubscription = (body, isUpdate) => {
+    if (isUpdate && Object.keys(body).length === 0) {
+        return 'Please send at least one field to update';
+    }
+
     if (!isUpdate || body.name !== undefined) {
         if (typeof body.name !== 'string') {
             return 'Subscription name is required';
@@ -145,7 +149,7 @@ export const createSubscription = async (req, res, next) => {
         const cycle = billingCycle || 'monthly';
 
         // First billing date that is today or later
-        const nextBillingDate = calculateNextBillingDate(validStartDate, cycle);
+        const nextBillingDate = calculateNextBillingDate(validStartDate, cycle, cleanAutoPay);
 
         const subscription = new Subscription({
             userId: req.user._id,
@@ -183,6 +187,7 @@ export const updateSubscription = async (req, res, next) => {
         const oldStatus = subscription.status;
         const oldStartDate = subscription.startDate ? new Date(subscription.startDate).getTime() : 0;
         const oldCycle = subscription.billingCycle;
+        const oldAutoPay = subscription.autoPay;
 
         // Update fields if provided
         if (req.body.name !== undefined) subscription.name = req.body.name.trim();
@@ -200,15 +205,20 @@ export const updateSubscription = async (req, res, next) => {
         }
 
         // Recalculate the next billing date if the subscription was resumed,
-        // or if the start date / billing cycle of an active subscription changed
+        // or if the start date / billing cycle / Auto-Pay of an active subscription changed.
+        // (An Auto-Pay change only moves the date if the first period has not started, or it is overdue.)
         const newStartDate = subscription.startDate ? new Date(subscription.startDate).getTime() : 0;
         const isReactivating = (oldStatus === 'Paused' || oldStatus === 'Cancelled') && subscription.status === 'Active';
-        const dateOrCycleChanged = oldStartDate !== newStartDate || oldCycle !== subscription.billingCycle;
+        const billingChanged =
+            oldStartDate !== newStartDate ||
+            oldCycle !== subscription.billingCycle ||
+            oldAutoPay !== subscription.autoPay;
 
-        if (isReactivating || (dateOrCycleChanged && subscription.status === 'Active')) {
+        if (isReactivating || (billingChanged && subscription.status === 'Active')) {
             subscription.nextBillingDate = calculateNextBillingDate(
                 subscription.startDate,
-                subscription.billingCycle
+                subscription.billingCycle,
+                subscription.autoPay
             );
         }
 

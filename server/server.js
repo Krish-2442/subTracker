@@ -15,7 +15,13 @@ const startServer = async () => {
             console.log('[Reminder] Disabled by DISABLE_REMINDER_JOB=true');
         }
 
-        app.listen(PORT, () => {
+        app.listen(PORT, (error) => {
+            // Express 5 also calls this callback when listening fails (e.g. the port is already in use)
+            if (error) {
+                console.error('Failed to start server:', error.message);
+                process.exit(1);
+            }
+
             console.log(`Server running on port ${PORT}`);
             if (!REMINDER_JOB_ENABLED) return;
 
